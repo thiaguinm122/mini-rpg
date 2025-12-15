@@ -1,0 +1,205 @@
+index.html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Mini RPG Infinito</title>
+<style>
+body {
+  font-family: monospace;
+  background: black;
+  color: #0f0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  margin: 0;
+}
+#game {
+  width: 900px;
+  max-width: 95%;
+  background: #111;
+  border: 2px solid #0f0;
+  padding: 20px;
+  border-radius: 10px;
+}
+button, input {
+  font-family: monospace;
+  font-size: 18px;
+  padding: 10px 20px;
+  margin: 5px;
+}
+#log {
+  height: 260px;
+  overflow-y: auto;
+  border: 1px solid #0f0;
+  padding: 10px;
+  white-space: pre-wrap;
+}
+.hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div id="game">
+<h1>Mini RPG Infinito</h1>
+
+<div id="inicio">
+  <input id="playerName" placeholder="Digite seu nome">
+  <button onclick="iniciar()">Começar</button>
+</div>
+
+<div id="status" class="hidden">
+  <p><b>Jogador:</b> <span id="nome"></span></p>
+  <p><b>HP:</b> <span id="hp"></span>/<span id="maxHp"></span></p>
+  <p><b>Dano:</b> <span id="dano"></span></p>
+  <p><b>Crítico:</b> <span id="critico"></span>%</p>
+  <hr>
+  <p><b>Inimigo:</b> <span id="inimigoNome"></span></p>
+  <p><b>HP:</b> <span id="inimigoHp"></span>/<span id="inimigoMaxHp"></span></p>
+</div>
+
+<div id="acoes" class="hidden">
+  <button onclick="atacar()">Atacar</button>
+  <button onclick="curar()">Curar (+35)</button>
+</div>
+
+<div id="evoluir" class="hidden">
+  <p><b>Evolua:</b></p>
+  <button onclick="evoluir('dano')">+5 Dano</button>
+  <button onclick="evoluir('vida')">+25 Vida</button>
+</div>
+
+<div id="log"></div>
+</div>
+
+<script>
+// ===== BASE DE INIMIGOS =====
+const baseInimigos = [
+ { nome:"Goblin Nível 1", hp:50, dano:10, fixo:false, critico:10 },
+ { nome:"Goblin Nível 2", hp:60, dano:12, fixo:false, critico:10 },
+ { nome:"Goblin Nível 3", hp:80, dano:14, fixo:false, critico:12 },
+ { nome:"Goblin REI", hp:135, dano:16, fixo:true, critico:15 },
+ { nome:"Mamute Nível 1", hp:100, dano:15, fixo:false, critico:10 },
+ { nome:"Mamute Nível 2", hp:120, dano:18, fixo:false, critico:12 },
+ { nome:"Dragão Nível 1", hp:150, dano:22, fixo:false, critico:15 },
+ { nome:"Orc Nível 1", hp:180, dano:25, fixo:false, critico:12 },
+ { nome:"Dragão REI", hp:300, dano:35, fixo:true, critico:20 }
+];
+
+// ===== ESTADO =====
+let player = { nome:"", hp:100, maxHp:100, dano:15, critico:20 };
+let inimigo = {};
+let rodada = 1;
+
+// ===== UTIL =====
+function rolarCritico(chance) {
+  return Math.random() * 100 < chance;
+}
+function calcularDano(base, crit) {
+  if (rolarCritico(crit)) {
+    log(">>> CRÍTICO! <<<");
+    return base * 2;
+  }
+  return base;
+}
+function log(msg) {
+  const l = document.getElementById("log");
+  l.textContent += msg + "\n";
+  l.scrollTop = l.scrollHeight;
+}
+
+// ===== JOGO =====
+function iniciar() {
+  const nome = playerName.value.trim();
+  if (!nome) return alert("Digite um nome!");
+  player.nome = nome;
+  rodada = 1;
+  document.getElementById("inicio").classList.add("hidden");
+  document.getElementById("status").classList.remove("hidden");
+  document.getElementById("acoes").classList.remove("hidden");
+  log(`Bem-vindo, ${player.nome}!`);
+  proximoInimigo();
+  atualizarUI();
+}
+
+function proximoInimigo() {
+  const base = baseInimigos[(rodada-1)%baseInimigos.length];
+  inimigo = JSON.parse(JSON.stringify(base));
+  if (!base.fixo) {
+    inimigo.hp = Math.floor(base.hp * (1 + rodada*0.15));
+    inimigo.dano = Math.floor(base.dano * (1 + rodada*0.10));
+  }
+  inimigo.maxHp = inimigo.hp;
+  log(`\nRodada ${rodada}`);
+  log(`Inimigo: ${inimigo.nome}`);
+}
+
+function atualizarUI() {
+  nome.textContent = player.nome;
+  hp.textContent = player.hp;
+  maxHp.textContent = player.maxHp;
+  dano.textContent = player.dano;
+  critico.textContent = player.critico;
+  inimigoNome.textContent = inimigo.nome;
+  inimigoHp.textContent = inimigo.hp;
+  inimigoMaxHp.textContent = inimigo.maxHp;
+}
+
+function atacar() {
+  let dano = calcularDano(player.dano, player.critico);
+  inimigo.hp -= dano;
+  if (inimigo.hp < 0) inimigo.hp = 0;
+  log(`Você causou ${dano} de dano.`);
+  if (inimigo.hp === 0) return vitoria();
+  ataqueInimigo();
+  atualizarUI();
+}
+
+function curar() {
+  player.hp += 35;
+  if (player.hp > player.maxHp) player.hp = player.maxHp;
+  log("Você se curou.");
+  ataqueInimigo();
+  atualizarUI();
+}
+
+function ataqueInimigo() {
+  let dano = calcularDano(inimigo.dano, inimigo.critico);
+  player.hp -= dano;
+  if (player.hp < 0) player.hp = 0;
+  log(`${inimigo.nome} causou ${dano} de dano.`);
+  if (player.hp === 0) fim();
+}
+
+function vitoria() {
+  log(`Você derrotou ${inimigo.nome}!`);
+  document.getElementById("acoes").classList.add("hidden");
+  document.getElementById("evoluir").classList.remove("hidden");
+}
+
+function evoluir(tipo) {
+  if (tipo === "dano") {
+    player.dano += 5;
+    log("Dano aumentado!");
+  } else {
+    player.maxHp += 25;
+    player.hp = player.maxHp;
+    log("Vida máxima aumentada!");
+  }
+  rodada++;
+  document.getElementById("evoluir").classList.add("hidden");
+  document.getElementById("acoes").classList.remove("hidden");
+  proximoInimigo();
+  atualizarUI();
+}
+
+function fim() {
+  log("\nVocê foi derrotado.");
+  log(`Rodadas sobrevividas: ${rodada-1}`);
+  document.getElementById("acoes").classList.add("hidden");
+}
+</script>
+
+</body>
+</html>
